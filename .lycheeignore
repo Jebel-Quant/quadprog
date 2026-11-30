@@ -1,0 +1,4 @@
+# Zenodo's GitHub badge endpoint (zenodo.org/badge/<repo-id>.svg) intermittently
+# answers 500 (both weekly link-check passes failed on 2026-11-30). It is only a
+# rendered image; the DOI links next to it (doi.org/10.5281/zenodo.*) stay checked.
+^https://zenodo\.org/badge/
