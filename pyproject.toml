@@ -149,7 +149,13 @@ pytest-rhiza = "pytest-rhiza==0.6.0"
 # `docutils` deliberately does not appear here: rhiza-task appends it itself when marimo is in
 # the task registry, because docutils offers a choice of licences in one string that
 # --partial-match cannot parse.
-license-ignore-packages = ["quadprog"]
+#
+# scipy is a false positive of a different kind. It is BSD-3-Clause, but its wheel's License
+# metadata is the whole bundled LICENSES text, which includes the vendored
+# libgfortran/libquadmath runtime -- "GPL-3.0-or-later WITH GCC-exception-3.1" and
+# "LGPL-2.1-or-later". --partial-match matches those substrings; the runtime exception permits
+# linking non-GPL code, so there is no copyleft obligation and scipy is exempted by name.
+license-ignore-packages = ["quadprog", "scipy"]
 
 # Not set, on purpose:
 #   marimo-folder, source-folder -- `docs/notebooks` and `src` are what the deleted
