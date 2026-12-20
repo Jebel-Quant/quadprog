@@ -251,7 +251,10 @@ def _seed(
         return None
 
     try:
-        cho = sla.cho_factor(G, check_finite=False)
+        factor, lower = sla.cho_factor(G, check_finite=False)
+        # scipy 1.18 returns `lower` as a 0-d bool array, scipy 1.17 as a bool. Normalise it
+        # once here, so the tuple every helper takes is the same on both.
+        cho = (factor, bool(lower))
         xu = sla.cho_solve(cho, a, check_finite=False)
     except (np.linalg.LinAlgError, ValueError):
         return None
