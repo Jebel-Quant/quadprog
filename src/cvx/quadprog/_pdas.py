@@ -35,11 +35,6 @@ import scipy.linalg as sla
 
 from ._base import Solution
 
-# What ``scipy.linalg.cho_factor`` returns: the factor and its ``lower`` flag. The
-# flag is a plain ``bool`` up to scipy 1.17 and a 0-d boolean array from 1.18 on, so
-# the alias admits both and the helpers that unpack it pass ``bool(lower)`` on.
-_Cho = tuple[np.ndarray, np.ndarray | bool]
-
 # Below this many variables the fast path is not attempted. Its guess is likeliest
 # to be linearly dependent when there are few variables to spread the active set
 # over, and that is also where it wins least: measured over 300 instances per
@@ -227,7 +222,7 @@ def attempt(G: np.ndarray, a: np.ndarray, C: np.ndarray, b: np.ndarray, meq: int
 
 def _seed(
     G: np.ndarray, a: np.ndarray, C: np.ndarray, b: np.ndarray, meq: int
-) -> tuple[_Cho, np.ndarray, np.ndarray, float, np.ndarray] | None:
+) -> tuple[tuple[np.ndarray, bool], np.ndarray, np.ndarray, float, np.ndarray] | None:
     """Factorise ``G`` and pick the working set to start from, or decline.
 
     The guess is the equalities plus whatever the unconstrained minimiser
@@ -315,7 +310,7 @@ def _repair(
 
 
 def _working_set_solve(
-    cho: _Cho,
+    cho: tuple[np.ndarray, bool],
     xu: np.ndarray,
     C: np.ndarray,
     b: np.ndarray,
@@ -384,7 +379,7 @@ def _working_set_solve(
     return xu + _half_solve_back(cho, Z @ nu), lagrangian
 
 
-def _columns(cho: _Cho, C: np.ndarray, idx: np.ndarray, reuse: _Reuse) -> np.ndarray:
+def _columns(cho: tuple[np.ndarray, bool], C: np.ndarray, idx: np.ndarray, reuse: _Reuse) -> np.ndarray:
     """Return ``U^-T C_A``, solving only for the columns not already held.
 
     Args:
@@ -409,7 +404,7 @@ def _columns(cho: _Cho, C: np.ndarray, idx: np.ndarray, reuse: _Reuse) -> np.nda
     return gathered
 
 
-def _half_solve(cho: _Cho, B: np.ndarray) -> np.ndarray:
+def _half_solve(cho: tuple[np.ndarray, bool], B: np.ndarray) -> np.ndarray:
     """Return ``U^-T B``, one triangular solve rather than the two ``G^-1 B`` needs.
 
     With ``G = U^T U`` the dual Hessian factors as
@@ -426,11 +421,11 @@ def _half_solve(cho: _Cho, B: np.ndarray) -> np.ndarray:
     Returns:
         ``U^-T B``, or ``L^-1 B`` when scipy handed back a lower factor.
     """
-    factor, lower = cho[0], bool(cho[1])
+    factor, lower = cho
     return sla.solve_triangular(factor, B, lower=lower, trans=0 if lower else 1, check_finite=False)
 
 
-def _half_solve_back(cho: _Cho, v: np.ndarray) -> np.ndarray:
+def _half_solve_back(cho: tuple[np.ndarray, bool], v: np.ndarray) -> np.ndarray:
     """Return ``U^-1 v``, the other half of the same factorisation.
 
     Applied once per repair to a single vector, which recovers
@@ -445,7 +440,7 @@ def _half_solve_back(cho: _Cho, v: np.ndarray) -> np.ndarray:
     Returns:
         ``U^-1 v``, or ``L^-T v`` when scipy handed back a lower factor.
     """
-    factor, lower = cho[0], bool(cho[1])
+    factor, lower = cho
     return sla.solve_triangular(factor, v, lower=lower, trans=1 if lower else 0, check_finite=False)
 
 
