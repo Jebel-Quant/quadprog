@@ -35,7 +35,7 @@ make doctor
 ```
 
 `make doctor` verifies local prerequisites and tells you what is missing. Supported
-Python versions are 3.11 through 3.14, and CI runs all of them.
+Python versions are 3.11 through 3.15, and CI runs all of them.
 
 ## Before you open a pull request
 
