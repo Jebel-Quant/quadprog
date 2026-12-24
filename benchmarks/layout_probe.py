@@ -1,5 +1,5 @@
 # /// script
-# requires-python = ">=3.11"
+# requires-python = ">=3.12"
 # dependencies = ["numpy", "scipy"]
 # ///
 """Why packed storage is worth what it is worth, decomposed into its two causes.

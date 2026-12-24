@@ -3,7 +3,7 @@
 [![PyPI version](https://badge.fury.io/py/cvx-quadprog.svg)](https://pypi.org/project/cvx-quadprog/)
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](https://github.com/jebel-quant/quadprog/blob/main/LICENSE)
-[![Python versions](https://img.shields.io/badge/Python-3.11%20•%203.12%20•%203.13%20•%203.14%20•%203.15-blue?logo=python)](https://www.python.org/)
+[![Python versions](https://img.shields.io/badge/Python-3.12%20•%203.13%20•%203.14%20•%203.15-blue?logo=python)](https://www.python.org/)
 [![CI](https://github.com/jebel-quant/quadprog/actions/workflows/rhiza_ci.yml/badge.svg?event=push)](https://github.com/jebel-quant/quadprog/actions/workflows/rhiza_ci.yml)
 [![Coverage](https://jebel-quant.github.io/quadprog/coverage-badge.svg)](https://jebel-quant.github.io/quadprog/reports/html-coverage/)
 [![Code style: ruff](https://img.shields.io/badge/code%20style-ruff-000000.svg?logo=ruff)](https://github.com/astral-sh/ruff)
@@ -69,7 +69,7 @@ or, with [uv](https://github.com/astral-sh/uv):
 uv add cvx-quadprog
 ```
 
-Python 3.11 or newer. The only runtime dependencies are NumPy (>= 2.0) and
+Python 3.12 or newer. The only runtime dependencies are NumPy (>= 2.0) and
 SciPy (>= 1.11); there is nothing to compile.
 
 Passing `blas_threads=` to `solve_qp` or `Sweep` additionally needs
