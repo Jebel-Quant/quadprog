@@ -1,5 +1,5 @@
 # /// script
-# requires-python = ">=3.11"
+# requires-python = ">=3.12"
 # dependencies = ["numpy", "scipy", "cvx-quadprog>=0.4.1"]
 # ///
 # ruff: noqa: N803, N806
