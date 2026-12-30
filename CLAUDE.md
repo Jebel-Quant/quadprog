@@ -58,14 +58,14 @@ subjects; do not hand-edit it.
 `src/cvx/quadprog/` — public surface is exactly three names (`solve_qp`,
 `Solution`, `Sweep`), everything else is underscore-private.
 
-- `_base.py` — `Solution`, `_WarmEntry`, `VSMALL`. Depends on nothing, so the
+- `_base.py` — `Solution`, `WarmEntry`, `VSMALL`. Depends on nothing, so the
   fast path can build a `Solution` without importing the solver (which would
   cycle).
 - `_setup.py` — validation and the Cholesky/triangular-inverse of `G` that the
   iteration is expressed in terms of.
 - `_solve.py` — `solve_qp`, plus the outer loop: pick the entering constraint,
   decide infeasibility. `_dispatch` tries the fast path first when asked, then
-  falls back to `_solve_with_factors`, which is also what `Sweep` calls (it
+  falls back to `solve_with_factors`, which is also what `Sweep` calls (it
   returns the factorisation `(J, R)` alongside the solution, and accepts a `warm`
   state).
 - `_steps.py` — one pass of the inner loop: the ratio test, full-vs-partial step,
@@ -80,7 +80,7 @@ subjects; do not hand-edit it.
   product by size and density.
 - `_pdas.py` — the `fast=True` primal-dual active-set path: guess the whole set,
   one dense KKT solve, repair from the signs. **Not globally convergent** — every
-  candidate must pass `_certified` (sufficient here because the problem is
+  candidate must pass `certified` (sufficient here because the problem is
   strictly convex) or it is discarded and the exact walk runs.
 - `_sweep.py` — `Sweep` keeps the factorisation across a family of QPs differing
   only in `a`; verifies the cached active set against KKT, repairs it when stale.

@@ -17,7 +17,7 @@ import numpy as np
 import pytest
 import scipy.linalg
 
-from cvx.quadprog._qr import _mix, qr_delete, qr_insert
+from cvx.quadprog._qr import mix, qr_delete, qr_insert
 
 
 def unpack(R, k):
@@ -189,7 +189,7 @@ def test_insert_works_for_both_memory_layouts():
     [(False, False), (True, False), (False, True), (True, True)],
 )
 def test_mix_writes_through_for_every_contiguity_combination(first_strided, second_strided):
-    """``_mix`` must overwrite both vectors whichever one is strided.
+    """``mix`` must overwrite both vectors whichever one is strided.
 
     The BLAS path is guarded on **both** operands being contiguous, because
     f2py copies a strided view and silently drops the overwrite. Guarding on
@@ -216,7 +216,7 @@ def test_mix_writes_through_for_every_contiguity_combination(first_strided, seco
     expected_first = gc * np.arange(1.0, n + 1) + gs * np.arange(1.0, n + 1)
     expected_second = gs * np.arange(1.0, n + 1) - gc * np.arange(1.0, n + 1)
 
-    _mix(first, second, gc, gs)
+    mix(first, second, gc, gs)
 
     np.testing.assert_allclose(first, expected_first, atol=1e-14)
     np.testing.assert_allclose(second, expected_second, atol=1e-14)

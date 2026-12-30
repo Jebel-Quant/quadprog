@@ -33,7 +33,7 @@ import pytest
 import scipy.linalg
 
 from cvx.quadprog import solve_qp
-from cvx.quadprog._setup import _factorize
+from cvx.quadprog._setup import factorize
 
 # Tolerances. The solver accumulates the objective incrementally and updates an
 # orthogonal factorisation in place, so equality is always approximate; these are
@@ -475,18 +475,18 @@ class TestFactorized:
 
 
 class TestTheFactorIsUsableAsItComesBack:
-    """The properties `_factorize` relies on instead of copying to establish.
+    """The properties `factorize` relies on instead of copying to establish.
 
-    `_factorize` returns `dtrtri`'s output array directly. That is correct only
+    `factorize` returns `dtrtri`'s output array directly. That is correct only
     because SciPy and f2py already guarantee everything the solver needs of it,
     and those are *other libraries'* guarantees -- not this package's arithmetic,
     so nothing else in this suite would notice them changing. A SciPy that
     returned a C-ordered factor, or stopped zeroing the unused triangle, would
-    otherwise be a silent slowdown: `_reflect` and `_mix` both detect a strided
+    otherwise be a silent slowdown: `_reflect` and `mix` both detect a strided
     or non-float64 block and fall back to their allocating paths, so the answers
     would stay right and only the speed would go (#105).
 
-    Asserted on the real `_factorize` rather than on a hand-rolled call, so the
+    Asserted on the real `factorize` rather than on a hand-rolled call, so the
     test tracks whatever it actually does.
     """
 
@@ -501,7 +501,7 @@ class TestTheFactorIsUsableAsItComesBack:
         Args:
             n: Size of the problem.
         """
-        J, _xv = _factorize(positive_definite(n, seed=n), np.zeros(n), False)
+        J, _xv = factorize(positive_definite(n, seed=n), np.zeros(n), False)
 
         assert not np.tril(J, -1).any()
 
@@ -515,7 +515,7 @@ class TestTheFactorIsUsableAsItComesBack:
         Args:
             n: Size of the problem.
         """
-        J, _xv = _factorize(positive_definite(n, seed=n), np.zeros(n), False)
+        J, _xv = factorize(positive_definite(n, seed=n), np.zeros(n), False)
 
         assert J.flags.f_contiguous
         assert J.dtype == np.float64
@@ -531,7 +531,7 @@ class TestTheFactorIsUsableAsItComesBack:
         a = np.random.default_rng(n).normal(size=n)
         before = G.copy()
 
-        J, _xv = _factorize(G, a, False)
+        J, _xv = factorize(G, a, False)
         J += 1.0  # what qr_insert does, in effect
 
         assert not np.shares_memory(J, G)
@@ -547,7 +547,7 @@ class TestTheFactorIsUsableAsItComesBack:
         G = positive_definite(n, seed=n)
         a = np.random.default_rng(n).normal(size=n)
 
-        J, xv = _factorize(G, a, False)
+        J, xv = factorize(G, a, False)
 
         np.testing.assert_allclose(J @ J.T, scipy.linalg.inv(G), atol=TOL)
         np.testing.assert_allclose(G @ xv, a, atol=TOL)

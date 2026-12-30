@@ -16,7 +16,7 @@ from typing import NamedTuple
 import numpy as np
 
 
-def _calculate_vsmall() -> float:
+def calculate_vsmall() -> float:
     """Return an upper bound on the relative precision of the arithmetic.
 
     Gleaned from Powell's ZQPCVX routine: double the value until it is large
@@ -33,10 +33,10 @@ def _calculate_vsmall() -> float:
             return vsmall
 
 
-VSMALL = _calculate_vsmall()
+VSMALL = calculate_vsmall()
 
 # Returned for the dual step direction while the active set is still empty.
-_EMPTY = np.zeros(0)
+EMPTY = np.zeros(0)
 
 
 class Solution(NamedTuple):
@@ -93,7 +93,7 @@ class Solution(NamedTuple):
     iact: np.ndarray
 
 
-class _WarmEntry(NamedTuple):
+class WarmEntry(NamedTuple):
     """A dual-feasible state to resume the iteration from, instead of cold.
 
     Every field is what the iteration would itself hold at the top of an outer

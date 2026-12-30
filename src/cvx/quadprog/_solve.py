@@ -36,18 +36,18 @@ References:
 import numpy as np
 
 from . import _pdas, _threads
-from ._base import _EMPTY, VSMALL, Solution, _WarmEntry
+from ._base import EMPTY, VSMALL, Solution, WarmEntry
 from ._qr import qr_insert
-from ._setup import _factorize, _validate
-from ._steps import _drop_constraint, _dual_step_limit, _step_choice, _step_directions
-from ._structure import _analyse_constraints, _default_constraints, _slack_evaluator
+from ._setup import factorize, validate
+from ._steps import drop_constraint, dual_step_limit, step_choice, step_directions
+from ._structure import analyse_constraints, default_constraints, slack_evaluator
 
 __all__ = ["Solution", "solve_qp"]
 
 
 # How far above the arithmetic's noise floor a violation must sit before the
 # solver is willing to call the problem infeasible. Used only by
-# _is_spurious_violation, on the one path that would otherwise raise; constraint
+# is_spurious_violation, on the one path that would otherwise raise; constraint
 # selection keeps the reference's VSMALL snap untouched.
 #
 # The constant is loose on purpose, and can afford to be. Selection has to
@@ -58,14 +58,14 @@ __all__ = ["Solution", "solve_qp"]
 # between the two works, so there is nothing here to tune. 32 leaves two decades
 # over the worst residual observed (8 * eps against VSMALL's 6.43 * eps, #36)
 # and stays some thirteen orders below a genuine infeasibility.
-_NOISE_MARGIN = 32.0
+NOISE_MARGIN = 32.0
 
 
 # What is left here is the dual method's add/drop state machine: an outer loop
 # choosing the most violated constraint, an inner loop walking to its boundary
 # while dropping constraints whose multipliers would turn negative. The work
-# inside each pass is delegated -- _step_directions, _dual_step_limit,
-# _step_choice and _drop_constraint -- so this function reads as the algorithm
+# inside each pass is delegated -- step_directions, dual_step_limit,
+# step_choice and drop_constraint -- so this function reads as the algorithm
 # Goldfarb and Idnani specify rather than as the arithmetic implementing it.
 #
 # The inner loop's helpers are called once per *inner* iteration, which is the
@@ -78,7 +78,7 @@ _NOISE_MARGIN = 32.0
 #
 # That is the price of every block in the package rating B or better. If a
 # future change makes small-n dispatch matter more than it does today, inlining
-# _step_choice back into the loop is the first thing to undo.
+# step_choice back into the loop is the first thing to undo.
 #
 # One thing the split must not do is hoist `C[:, iadd - 1]` out of the `unit`
 # branch to give the helpers a uniform signature: on a box-constrained problem
@@ -130,13 +130,13 @@ def solve_qp(
     -5.0
 
     Args:
-        G: See :func:`_solve_with_factors`.
-        a: See :func:`_solve_with_factors`.
-        C: See :func:`_solve_with_factors`.
-        b: See :func:`_solve_with_factors`.
-        meq: See :func:`_solve_with_factors`.
-        factorized: See :func:`_solve_with_factors`.
-        check_finite: See :func:`_solve_with_factors`.
+        G: See :func:`solve_with_factors`.
+        a: See :func:`solve_with_factors`.
+        C: See :func:`solve_with_factors`.
+        b: See :func:`solve_with_factors`.
+        meq: See :func:`solve_with_factors`.
+        factorized: See :func:`solve_with_factors`.
+        check_finite: See :func:`solve_with_factors`.
         fast: Offer the problem to the primal-dual active-set path in
             :mod:`._pdas` before walking it exactly. That path guesses the whole
             active set at once and is checked against the KKT conditions, so it
@@ -191,7 +191,7 @@ def solve_qp(
     Returns:
         The solution.
 
-    This is a thin wrapper over :func:`_solve_with_factors`, which additionally
+    This is a thin wrapper over :func:`solve_with_factors`, which additionally
     returns the factorisation it ends on. Nothing about the solve differs; the
     factors are simply discarded here, because for a single problem they are dead
     state and ``J`` alone is ``n^2`` doubles -- 15.7 MB at ``n = 1400``, against
@@ -202,7 +202,7 @@ def solve_qp(
     the argument's own documentation for what that changes and what it does not.
 
     Raises:
-        ValueError: As :func:`_solve_with_factors`, and if ``blas_threads`` is not
+        ValueError: As :func:`solve_with_factors`, and if ``blas_threads`` is not
             at least 1.
         ImportError: If ``blas_threads`` is given and ``threadpoolctl`` is not
             installed.
@@ -237,13 +237,13 @@ def _dispatch(
     argument means what it does there.
 
     Args:
-        G: See :func:`_solve_with_factors`.
-        a: See :func:`_solve_with_factors`.
-        C: See :func:`_solve_with_factors`.
-        b: See :func:`_solve_with_factors`.
-        meq: See :func:`_solve_with_factors`.
-        factorized: See :func:`_solve_with_factors`.
-        check_finite: See :func:`_solve_with_factors`.
+        G: See :func:`solve_with_factors`.
+        a: See :func:`solve_with_factors`.
+        C: See :func:`solve_with_factors`.
+        b: See :func:`solve_with_factors`.
+        meq: See :func:`solve_with_factors`.
+        factorized: See :func:`solve_with_factors`.
+        check_finite: See :func:`solve_with_factors`.
         fast: See :func:`solve_qp`.
 
     Returns:
@@ -254,7 +254,7 @@ def _dispatch(
         if solution is not None:
             return solution
 
-    solution, _J, _R = _solve_with_factors(G, a, C, b, meq, factorized, check_finite)
+    solution, _J, _R = solve_with_factors(G, a, C, b, meq, factorized, check_finite)
     return solution
 
 
@@ -274,7 +274,7 @@ def _dispatch(
 # rows and the n ~ 135 crossover unchanged. Results, iteration counts and infeasibility
 # verdicts are bit-for-bit those of the single function, on 3000 random problems and
 # two `Sweep` families.
-def _solve_with_factors(
+def solve_with_factors(
     G: np.ndarray,
     a: np.ndarray,
     C: np.ndarray | None = None,
@@ -282,7 +282,7 @@ def _solve_with_factors(
     meq: int = 0,
     factorized: bool = False,
     check_finite: bool = False,
-    warm: _WarmEntry | None = None,
+    warm: WarmEntry | None = None,
 ) -> tuple[Solution, np.ndarray, np.ndarray]:
     r"""Solve a strictly convex quadratic program, returning the factorisation too.
 
@@ -311,7 +311,7 @@ def _solve_with_factors(
             of them raises, so a program that must behave identically on every
             platform should pass True.
         warm: A dual-feasible state to resume from, in place of the cold start at
-            the unconstrained minimum. See :class:`_WarmEntry` for the invariant
+            the unconstrained minimum. See :class:`WarmEntry` for the invariant
             it must satisfy, which is the caller's to establish; from there the
             iteration cannot tell a resumed state from a cold one.
 
@@ -331,9 +331,9 @@ def _solve_with_factors(
     """
     G = np.asarray(G, dtype=np.float64)
     a = np.asarray(a, dtype=np.float64)
-    C, b, meq = _default_constraints(G, C, b, meq)
+    C, b, meq = default_constraints(G, C, b, meq)
 
-    n, q = _validate(G, a, C, b, meq, check_finite)
+    n, q = validate(G, a, C, b, meq, check_finite)
     r = min(n, q)
 
     # The norm of each column of C, used to scale the pivoting rule so that the
@@ -363,8 +363,8 @@ def _solve_with_factors(
     # Sparsity of C, detected once. Bound constraints make most columns a single
     # scaled unit vector, which turns three of the per-iteration operations from
     # O(n) or O(n*q) work into scalar indexing.
-    single, srow, sval = _analyse_constraints(C)
-    slack_of = _slack_evaluator(C, single, srow, sval)
+    single, srow, sval = analyse_constraints(C)
+    slack_of = slack_evaluator(C, single, srow, sval)
 
     J, R, iact, nact, xv, uv, obj, xu = _start(G, a, factorized, warm, r, q)
 
@@ -373,7 +373,7 @@ def _solve_with_factors(
 
     # Constraints found violated only by rounding at the current xv, which the
     # iteration can neither enforce nor draw a conclusion from -- see
-    # _is_spurious_violation. Held 0-based, first nign entries valid, and reset
+    # is_spurious_violation. Held 0-based, first nign entries valid, and reset
     # whenever xv moves, so nothing is masked on the strength of a stale iterate.
     ignored = np.zeros(q, dtype=np.int64)
     nign = 0
@@ -404,23 +404,23 @@ def _solve_with_factors(
         iter_partial += partial
 
 
-def _start(G: np.ndarray, a: np.ndarray, factorized: bool, warm: _WarmEntry | None, r: int, q: int) -> _WarmEntry:
+def _start(G: np.ndarray, a: np.ndarray, factorized: bool, warm: WarmEntry | None, r: int, q: int) -> WarmEntry:
     """Return the dual-feasible state the outer loop begins from.
 
     Args:
-        G: See :func:`_solve_with_factors`.
-        a: See :func:`_solve_with_factors`.
-        factorized: See :func:`_solve_with_factors`.
-        warm: See :func:`_solve_with_factors`. Returned as it is when given.
+        G: See :func:`solve_with_factors`.
+        a: See :func:`solve_with_factors`.
+        factorized: See :func:`solve_with_factors`.
+        warm: See :func:`solve_with_factors`. Returned as it is when given.
         r: Largest possible active set, ``min(n, q)``.
         q: Number of constraints.
 
     Returns:
-        The state to iterate from, in the fields of :class:`_WarmEntry`.
+        The state to iterate from, in the fields of :class:`WarmEntry`.
     """
     if warm is not None:
         # Resuming from a state a caller already holds. It must satisfy the same
-        # invariant the cold start gets for free -- see _WarmEntry -- and from
+        # invariant the cold start gets for free -- see WarmEntry -- and from
         # here the loop cannot tell the two apart.
         return warm
 
@@ -430,12 +430,12 @@ def _start(G: np.ndarray, a: np.ndarray, factorized: bool, warm: _WarmEntry | No
     # as a running total, each step updating it in closed form rather than
     # re-evaluating the quadratic. R is upper triangular stored as packed columns
     # -- see the note in _qr.
-    J, xv = _factorize(G, a, factorized)
+    J, xv = factorize(G, a, factorized)
     obj = -float(a @ xv) / 2.0
     R = np.zeros(r * (r + 1) // 2)
     uv = np.zeros(r)  # dual variables of the active constraints
     iact = np.zeros(q, dtype=np.int64)  # 1-based, first nact entries valid
-    return _WarmEntry(J, R, iact, 0, xv, uv, obj, xv.copy())
+    return WarmEntry(J, R, iact, 0, xv, uv, obj, xv.copy())
 
 
 def _walk(
@@ -474,7 +474,7 @@ def _walk(
         xv: The iterate.
         obj: Objective value at ``xv``.
         ignored: 0-based constraints set aside as violated only by rounding,
-            first ``nign`` entries valid -- see :func:`_is_spurious_violation`.
+            first ``nign`` entries valid -- see :func:`is_spurious_violation`.
         nign: Number of valid entries in ``ignored``.
         meq: Number of leading constraints treated as equalities.
         iadd: 1-based index of the entering constraint.
@@ -495,13 +495,13 @@ def _walk(
     partial = 0
 
     while True:
-        dv, zv, rv, ztn = _step_directions(J, R, nact, unit, val, row, normal)
+        dv, zv, rv, ztn = step_directions(J, R, nact, unit, val, row, normal)
 
         # The largest step t1 that keeps the dual variables non-negative, and the
         # constraint idel that would be the first to bind at zero.
-        t1, idel = _dual_step_limit(uv, rv, iact, nact, meq, reverse_step)
+        t1, idel = dual_step_limit(uv, rv, iact, nact, meq, reverse_step)
 
-        if _is_spurious_violation(ztn, idel, slack, normal_norm, xv, rhs):
+        if is_spurious_violation(ztn, idel, slack, normal_norm, xv, rhs):
             # Satisfied to within the accuracy of xv, but the primal cannot move
             # and no multiplier can be reduced. Enforcing it would be a no-op and
             # concluding infeasibility from it would be wrong, so set it aside and
@@ -509,7 +509,7 @@ def _walk(
             ignored[nign] = iadd - 1
             return nact, obj, nign + 1, partial
 
-        step, full_step = _step_choice(ztn, slack, t1, idel == 0, reverse_step)
+        step, full_step = step_choice(ztn, slack, t1, idel == 0, reverse_step)
 
         if ztn is not None:
             xv += step * zv
@@ -529,7 +529,7 @@ def _walk(
             return nact, obj, nign, partial
 
         # Only a partial step: drop constraint idel from the active set.
-        nact = _drop_constraint(idel, nact, uv, iact, J, R)
+        nact = drop_constraint(idel, nact, uv, iact, J, R)
         partial += 1
         slack = _slack_after_drop(slack, ztn, entering, xv, rhs)
 
@@ -557,7 +557,7 @@ def _slack_after_drop(
     return reached - rhs
 
 
-def _is_spurious_violation(
+def is_spurious_violation(
     ztn: float | None, idel: int, slack: float, normal_norm: float, xv: np.ndarray, rhs: float
 ) -> bool:
     """Return whether a stuck iteration reflects rounding rather than infeasibility.
@@ -603,7 +603,7 @@ def _is_spurious_violation(
     # terms that formed it -- for a constraint that x sits on, those are already
     # at the noise floor and say nothing.
     scale = normal_norm * float(np.max(np.abs(xv))) + abs(rhs)
-    return abs(slack) <= _NOISE_MARGIN * VSMALL * max(scale, 1.0)
+    return abs(slack) <= NOISE_MARGIN * VSMALL * max(scale, 1.0)
 
 
 def _entering(
@@ -612,10 +612,10 @@ def _entering(
     """Return how to read the entering constraint's normal.
 
     A column holding a single scaled unit vector ``e_row`` lets the three products
-    against it in :func:`_step_directions` be read off by index instead of
+    against it in :func:`step_directions` be read off by index instead of
     computed.
 
-    Both branches bind all four values, so ``_step_directions`` can take a fixed
+    Both branches bind all four values, so ``step_directions`` can take a fixed
     signature -- but only one branch builds the dense view, and that asymmetry is
     the point. On a box-constrained problem every column is a unit column, so
     hoisting ``C[:, iadd - 1]`` out of the branch would construct a strided view
@@ -636,7 +636,7 @@ def _entering(
         only in the branch that binds them.
     """
     if single[iadd - 1]:
-        return True, int(srow[iadd - 1]), float(sval[iadd - 1]), _EMPTY
+        return True, int(srow[iadd - 1]), float(sval[iadd - 1]), EMPTY
     return False, 0, 0.0, C[:, iadd - 1]
 
 

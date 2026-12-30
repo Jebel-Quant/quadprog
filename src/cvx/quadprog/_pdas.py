@@ -16,7 +16,7 @@ The trade is only sound because the answer is *checked*. Primal-dual active set 
 not globally convergent: it can cycle, it can stabilise on a set whose KKT system
 is singular, and -- measured, not hypothesised -- it can stabilise on a point that
 is simply not the minimiser. Every candidate therefore goes through
-:func:`_certified` before it is returned, and anything that fails is discarded so
+:func:`certified` before it is returned, and anything that fails is discarded so
 :func:`~cvx.quadprog.solve_qp` can fall back to the exact walk. For a strictly
 convex program the KKT conditions are sufficient, so a point that passes is the
 unique minimiser and needs no second opinion.
@@ -88,7 +88,7 @@ _SPLIT_MIN_WORK = 6000
 _CACHE_MAX_ENTRIES = 16_000_000
 
 
-class _Reuse(NamedTuple):
+class Reuse(NamedTuple):
     """Per-solve state that a repair can read instead of recomputing.
 
     Two things survive from one repair to the next. ``C.T @ xu`` is fixed for the
@@ -117,7 +117,7 @@ class _Reuse(NamedTuple):
     have: np.ndarray | None
 
 
-def _reuse_state(n: int, m: int, ctxu: np.ndarray) -> _Reuse:
+def reuse_state(n: int, m: int, ctxu: np.ndarray) -> Reuse:
     """Return the reusable state for one attempt, with or without a column cache.
 
     Args:
@@ -126,12 +126,12 @@ def _reuse_state(n: int, m: int, ctxu: np.ndarray) -> _Reuse:
         ctxu: ``C.T @ xu``, computed while seeding.
 
     Returns:
-        A :class:`_Reuse` holding an empty ``(n, m)`` cache, or one whose cache is
+        A :class:`Reuse` holding an empty ``(n, m)`` cache, or one whose cache is
         None when that shape exceeds :data:`_CACHE_MAX_ENTRIES`.
     """
     if n * m > _CACHE_MAX_ENTRIES:
-        return _Reuse(ctxu, None, None)
-    return _Reuse(ctxu, np.empty((n, m)), np.zeros(m, dtype=bool))
+        return Reuse(ctxu, None, None)
+    return Reuse(ctxu, np.empty((n, m)), np.zeros(m, dtype=bool))
 
 
 class Attempt(NamedTuple):
@@ -177,7 +177,7 @@ def attempt(G: np.ndarray, a: np.ndarray, C: np.ndarray, b: np.ndarray, meq: int
         return None
     cho, xu, active, scale, ctxu = seeded
     m = C.shape[1]
-    reuse = _reuse_state(C.shape[0], m, ctxu)
+    reuse = reuse_state(C.shape[0], m, ctxu)
 
     seen: set[bytes] = set()
     added, dropped = int(active.sum()), 0
@@ -185,16 +185,16 @@ def attempt(G: np.ndarray, a: np.ndarray, C: np.ndarray, b: np.ndarray, meq: int
     steps, limit = 0, _MAX_REPAIRS
     while steps < limit:
         steps += 1
-        step = _working_set_solve(cho, xu, C, b, active, m, reuse)
+        step = working_set_solve(cho, xu, C, b, active, m, reuse)
         if step is None:
             return None
         x, lagrangian = step
 
         slack = C.T @ x - b
-        following = _repair(active, lagrangian, slack, meq, _SET_TOL * scale, least_index)
+        following = repair(active, lagrangian, slack, meq, _SET_TOL * scale, least_index)
 
         if np.array_equal(following, active):
-            if not _certified(G, a, C, b, meq, x, lagrangian):
+            if not certified(G, a, C, b, meq, x, lagrangian):
                 return None
             return Attempt(x, xu, lagrangian, active, added, dropped)
 
@@ -206,7 +206,7 @@ def attempt(G: np.ndarray, a: np.ndarray, C: np.ndarray, b: np.ndarray, meq: int
             # a time, lowest first, and give it room to walk there.
             least_index = True
             limit = steps + m
-            following = _repair(active, lagrangian, slack, meq, _SET_TOL * scale, True)
+            following = repair(active, lagrangian, slack, meq, _SET_TOL * scale, True)
             key = following.tobytes()
             # No second guard here: flipping one index always changes the set, and
             # if that set has been seen before the check at the top catches it on
@@ -267,7 +267,7 @@ def _seed(
     return cho, xu, active, scale, ctxu
 
 
-def _repair(
+def repair(
     active: np.ndarray,
     lagrangian: np.ndarray,
     slack: np.ndarray,
@@ -285,7 +285,7 @@ def _repair(
     anti-cycling device of Bland and of Murty's least-index rule for
     complementarity problems. It is slower per step and it is not a termination
     proof here, since the general constraints leave no P-matrix to appeal to (see
-    :func:`_working_set_solve`), but it makes progress where the block rule
+    :func:`working_set_solve`), but it makes progress where the block rule
     merely oscillates.
 
     Args:
@@ -312,14 +312,14 @@ def _repair(
     return following
 
 
-def _working_set_solve(
+def working_set_solve(
     cho: tuple[np.ndarray, bool],
     xu: np.ndarray,
     C: np.ndarray,
     b: np.ndarray,
     active: np.ndarray,
     m: int,
-    reuse: _Reuse | None = None,
+    reuse: Reuse | None = None,
 ) -> tuple[np.ndarray, np.ndarray] | None:
     """Minimise with the working set held as equalities.
 
@@ -337,7 +337,7 @@ def _working_set_solve(
         active: Boolean mask of the working set.
         m: Total number of constraints.
         reuse: State carried across the repairs of one attempt, see
-            :class:`_Reuse`. None computes everything from ``C_A``, which is what
+            :class:`Reuse`. None computes everything from ``C_A``, which is what
             a caller outside :func:`attempt` gets.
 
     Returns:
@@ -348,7 +348,7 @@ def _working_set_solve(
     :data:`_SPLIT_MIN_WORK`; the larger one is the subject of :func:`_half_solve`.
 
     Every scipy call here passes ``check_finite=False``, as
-    :func:`~cvx.quadprog._setup._factorize` does on the exact path and for the
+    :func:`~cvx.quadprog._setup.factorize` does on the exact path and for the
     reason given there: the reference implementation does not check either, and
     scanning an ``n`` by ``k`` array on the way into every repair cost 7% of this
     path at ``n = 800``. A non-finite entry that reaches here is not diagnosed,
@@ -382,7 +382,7 @@ def _working_set_solve(
     return xu + _half_solve_back(cho, Z @ nu), lagrangian
 
 
-def _columns(cho: tuple[np.ndarray, bool], C: np.ndarray, idx: np.ndarray, reuse: _Reuse) -> np.ndarray:
+def _columns(cho: tuple[np.ndarray, bool], C: np.ndarray, idx: np.ndarray, reuse: Reuse) -> np.ndarray:
     """Return ``U^-T C_A``, solving only for the columns not already held.
 
     Args:
@@ -486,7 +486,7 @@ def _multipliers(H: np.ndarray, rhs: np.ndarray) -> np.ndarray | None:
         return None
 
 
-def _certified(
+def certified(
     G: np.ndarray,
     a: np.ndarray,
     C: np.ndarray,
@@ -583,7 +583,7 @@ def _fast_solution(
 def _shapes_agree(G: np.ndarray, a: np.ndarray, C: np.ndarray, b: np.ndarray) -> bool:
     """Return whether the four arrays describe a well-formed program.
 
-    This is deliberately not the full validation :func:`_validate` performs. It
+    This is deliberately not the full validation :func:`validate` performs. It
     only has to be strict enough that the fast path never works on nonsense; a
     problem it turns away is then rejected, with the proper message, by the exact
     path that follows.

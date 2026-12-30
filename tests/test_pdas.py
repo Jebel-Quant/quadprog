@@ -16,12 +16,12 @@ import scipy.linalg as sla
 
 from cvx.quadprog import solve_qp
 from cvx.quadprog._pdas import (
-    _certified,
-    _repair,
-    _Reuse,
-    _reuse_state,
-    _working_set_solve,
+    Reuse,
     attempt,
+    certified,
+    repair,
+    reuse_state,
+    working_set_solve,
 )
 
 
@@ -200,7 +200,7 @@ def test_a_rank_deficient_working_set_is_declined():
     active = np.zeros(m, dtype=bool)
     active[:2] = True  # both copies active, so the set cannot have full rank
 
-    assert _working_set_solve(cho, xu, C, np.zeros(m), active, m) is None
+    assert working_set_solve(cho, xu, C, np.zeros(m), active, m) is None
 
 
 def test_a_declined_working_set_falls_back_to_the_exact_walk(monkeypatch):
@@ -210,7 +210,7 @@ def test_a_declined_working_set_falls_back_to_the_exact_walk(monkeypatch):
         monkeypatch: Fixture used to make every working set unusable.
     """
     problem = budget_bounds(20, 0)
-    monkeypatch.setattr("cvx.quadprog._pdas._working_set_solve", lambda *_args: None)
+    monkeypatch.setattr("cvx.quadprog._pdas.working_set_solve", lambda *_args: None)
 
     assert attempt(*problem) is None
     np.testing.assert_allclose(solve_qp(*problem, fast=True).x, solve_qp(*problem).x, atol=1e-12)
@@ -224,7 +224,7 @@ def test_the_working_set_solve_handles_an_empty_set():
     xu = sla.cho_solve(cho, a)
     C = np.eye(3)
 
-    x, lagrangian = _working_set_solve(cho, xu, C, np.zeros(3), np.zeros(3, dtype=bool), 3)
+    x, lagrangian = working_set_solve(cho, xu, C, np.zeros(3), np.zeros(3, dtype=bool), 3)
 
     np.testing.assert_allclose(x, xu)
     np.testing.assert_array_equal(lagrangian, np.zeros(3))
@@ -235,7 +235,7 @@ def test_the_certificate_accepts_the_true_minimiser():
     G, a, C, b, meq = budget_bounds(20, 1)
     exact = solve_qp(G, a, C, b, meq)
 
-    assert _certified(G, a, C, b, meq, exact.x, exact.lagrangian)
+    assert certified(G, a, C, b, meq, exact.x, exact.lagrangian)
 
 
 @pytest.mark.parametrize("broken", ["primal", "dual", "stationarity"])
@@ -256,7 +256,7 @@ def test_the_certificate_rejects_a_point_that_is_not_the_minimiser(broken):
     else:
         x += 1e-3  # still feasible, no longer stationary
 
-    assert not _certified(G, a, C, b, meq, x, lagrangian)
+    assert not certified(G, a, C, b, meq, x, lagrangian)
 
 
 def test_a_candidate_failing_the_certificate_is_discarded(monkeypatch):
@@ -266,7 +266,7 @@ def test_a_candidate_failing_the_certificate_is_discarded(monkeypatch):
         monkeypatch: Fixture used to force the check to fail.
     """
     problem = budget_bounds(25, 0)
-    monkeypatch.setattr("cvx.quadprog._pdas._certified", lambda *_args: False)
+    monkeypatch.setattr("cvx.quadprog._pdas.certified", lambda *_args: False)
 
     assert attempt(*problem) is None
     # The caller still gets the right answer, from the exact walk.
@@ -315,7 +315,7 @@ def test_a_cycling_set_is_abandoned(monkeypatch):
         calls["n"] += 1
         return (first if calls["n"] % 2 else second), -np.ones(m)
 
-    monkeypatch.setattr("cvx.quadprog._pdas._working_set_solve", alternating)
+    monkeypatch.setattr("cvx.quadprog._pdas.working_set_solve", alternating)
 
     assert attempt(G, a, C, b, meq) is None
     # The third call revisits the first set. The guard does not give up there any
@@ -336,8 +336,8 @@ def test_the_least_index_rule_moves_one_index_and_it_is_the_lowest():
     slack = np.array([0.0, 0.0, -1.0, -1.0, 1.0])  # 2 and 3 are violated
     tol = 1e-10
 
-    block = _repair(active, lagrangian, slack, 0, tol, False)
-    single = _repair(active, lagrangian, slack, 0, tol, True)
+    block = repair(active, lagrangian, slack, 0, tol, False)
+    single = repair(active, lagrangian, slack, 0, tol, True)
 
     np.testing.assert_array_equal(block, [False, False, True, True, False])
     np.testing.assert_array_equal(single, [False, True, False, False, False])
@@ -348,7 +348,7 @@ def test_the_least_index_rule_leaves_a_settled_set_alone():
     """With nothing offending, one-at-a-time must still mean no change at all."""
     active = np.array([True, True, False, False, False])
 
-    settled = _repair(active, np.zeros(5), np.ones(5), 0, 1e-10, True)
+    settled = repair(active, np.zeros(5), np.ones(5), 0, 1e-10, True)
 
     np.testing.assert_array_equal(settled, active)
 
@@ -424,7 +424,7 @@ def _split_sized_problem(n=200, seed=0):
 
     Returns:
         ``(cho, xu, C, b, active, m)``, the arguments of
-        :func:`~cvx.quadprog._pdas._working_set_solve`, with ``n * k`` above the
+        :func:`~cvx.quadprog._pdas.working_set_solve`, with ``n * k`` above the
         gate.
     """
     rng = np.random.default_rng(seed)
@@ -453,9 +453,9 @@ def test_the_two_forms_of_the_working_set_solve_agree(monkeypatch):
     """
     args = _split_sized_problem()
 
-    split = _working_set_solve(*args)
+    split = working_set_solve(*args)
     monkeypatch.setattr("cvx.quadprog._pdas._SPLIT_MIN_WORK", np.inf)
-    two_sided = _working_set_solve(*args)
+    two_sided = working_set_solve(*args)
 
     assert split is not None
     assert two_sided is not None
@@ -474,13 +474,13 @@ def test_a_cached_column_is_the_column_it_replaces():
     cho, xu, C, b, active, m = _split_sized_problem()
     n = C.shape[0]
 
-    uncached = _working_set_solve(cho, xu, C, b, active, m, None)
-    reuse = _reuse_state(n, m, C.T @ xu)
+    uncached = working_set_solve(cho, xu, C, b, active, m, None)
+    reuse = reuse_state(n, m, C.T @ xu)
     assert reuse.Z is not None
-    first = _working_set_solve(cho, xu, C, b, active, m, reuse)
+    first = working_set_solve(cho, xu, C, b, active, m, reuse)
     # Every column this set needs is now held, so the second pass solves for none
     # of them and must still return the same thing.
-    second = _working_set_solve(cho, xu, C, b, active, m, reuse)
+    second = working_set_solve(cho, xu, C, b, active, m, reuse)
 
     assert reuse.have[active].all()
     for got in (first, second):
@@ -497,12 +497,12 @@ def test_the_column_cache_is_declined_when_it_would_be_large():
     bounded, not because the cache would be wrong. The right-hand side vector is
     kept either way, being one length-``m`` array.
     """
-    huge = _reuse_state(20_000, 20_000, np.zeros(20_000))
-    assert isinstance(huge, _Reuse)
+    huge = reuse_state(20_000, 20_000, np.zeros(20_000))
+    assert isinstance(huge, Reuse)
     assert huge.Z is None
     assert huge.have is None
 
-    small = _reuse_state(30, 40, np.zeros(40))
+    small = reuse_state(30, 40, np.zeros(40))
     assert small.Z is not None
     assert small.have is not None
     assert small.Z.shape == (30, 40)
@@ -519,8 +519,8 @@ def test_a_working_set_solve_without_the_cache_agrees_with_one_that_has_it():
     cho, xu, C, b, active, m = _split_sized_problem()
     n = C.shape[0]
 
-    without = _working_set_solve(cho, xu, C, b, active, m, _Reuse(C.T @ xu, None, None))
-    with_cache = _working_set_solve(cho, xu, C, b, active, m, _reuse_state(n, m, C.T @ xu))
+    without = working_set_solve(cho, xu, C, b, active, m, Reuse(C.T @ xu, None, None))
+    with_cache = working_set_solve(cho, xu, C, b, active, m, reuse_state(n, m, C.T @ xu))
 
     assert without is not None
     assert with_cache is not None
@@ -547,4 +547,4 @@ def test_a_rank_deficient_working_set_is_declined_by_the_split_form():
     active[:40] = True  # both copies, and n * k = 8000 is above the gate
     assert n * int(active.sum()) >= 6000
 
-    assert _working_set_solve(cho, xu, C, np.zeros(m), active, m) is None
+    assert working_set_solve(cho, xu, C, np.zeros(m), active, m) is None

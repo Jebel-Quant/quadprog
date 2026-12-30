@@ -87,7 +87,7 @@ __all__ = ["qr_delete", "qr_insert"]
 #
 # dger is the rank-1 update, called rather than np.outer so that the update lands
 # in Q's own buffer instead of an O(n * k) temporary. drot is the plane rotation
-# _mix uses to apply the delete step's 2x2 to a pair of Q's columns without
+# mix uses to apply the delete step's 2x2 to a pair of Q's columns without
 # allocating; see the note there on why a rotation suffices for a reflection.
 
 
@@ -218,7 +218,7 @@ def qr_delete(r: int, col: int, Q: np.ndarray, R: np.ndarray) -> None:
             first, second = R[upper], R[lower]
             R[upper] = gc * first + gs * second
             R[lower] = gs * first - gc * second
-            _mix(Q[:, i - 1], Q[:, i], gc, gs)
+            mix(Q[:, i - 1], Q[:, i], gc, gs)
 
         # Move column i left into slot i - 1, keeping its rows 0 .. i-1. The
         # entry just zeroed is dropped with the slot it vacates.
@@ -244,7 +244,7 @@ def _reflection_2x2(x: float, y: float) -> tuple[float, float]:
     return x / h, y / h
 
 
-def _mix(first: np.ndarray, second: np.ndarray, gc: float, gs: float) -> None:
+def mix(first: np.ndarray, second: np.ndarray, gc: float, gs: float) -> None:
     """Apply ``[[gc, gs], [gs, -gc]]`` to a pair of vectors in place.
 
     BLAS offers no 2x2 reflection, only ``rot``'s rotation

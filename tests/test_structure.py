@@ -14,27 +14,27 @@ import numpy as np
 import pytest
 import scipy.sparse
 
-from cvx.quadprog._base import VSMALL, _calculate_vsmall
-from cvx.quadprog._solve import _NOISE_MARGIN, _is_spurious_violation
-from cvx.quadprog._structure import _analyse_constraints, _slack_evaluator
+from cvx.quadprog._base import VSMALL, calculate_vsmall
+from cvx.quadprog._solve import NOISE_MARGIN, is_spurious_violation
+from cvx.quadprog._structure import analyse_constraints, slack_evaluator
 
-# The bound `_is_spurious_violation` applies at unit scale. Derived from the
+# The bound `is_spurious_violation` applies at unit scale. Derived from the
 # module's own constants rather than restated as a literal, so that the tests
 # below pin the *shape* of the rule -- what it scales with, and which way the
-# comparison faces -- while leaving `_NOISE_MARGIN` free to be retuned. It is
+# comparison faces -- while leaving `NOISE_MARGIN` free to be retuned. It is
 # documented as loose on purpose, and a test that froze it would contradict that.
-UNIT_BOUND = _NOISE_MARGIN * VSMALL
+UNIT_BOUND = NOISE_MARGIN * VSMALL
 
 
 def test_vsmall_is_the_smallest_perturbation_the_arithmetic_notices():
-    """``_calculate_vsmall`` must return a positive number with the property it claims.
+    """``calculate_vsmall`` must return a positive number with the property it claims.
 
     It is called exactly once, at import, so nothing else in the suite reaches
     it -- which mutation testing showed by leaving eighteen of its mutants
     alive, including ``vsmall = None``. Asserting the defining property rather
     than a literal keeps this independent of the platform's epsilon.
     """
-    vsmall = _calculate_vsmall()
+    vsmall = calculate_vsmall()
 
     assert vsmall > 0.0
     assert vsmall == VSMALL, "the module-level constant must be what the function returns"
@@ -58,7 +58,7 @@ def test_detects_every_column_of_a_box():
     """``[I, -I]`` is all single-nonzero columns, which is the case worth having."""
     n = 4
     C = np.hstack([np.eye(n), -np.eye(n)])
-    single, row, val = _analyse_constraints(C)
+    single, row, val = analyse_constraints(C)
 
     assert single.all()
     np.testing.assert_array_equal(row, np.concatenate([np.arange(n), np.arange(n)]))
@@ -68,7 +68,7 @@ def test_detects_every_column_of_a_box():
 def test_detects_scaled_and_negative_unit_columns():
     """The nonzero need not be 1: its value is what scales the products."""
     C = np.array([[0.0, 0.0, -2.5], [3.0, 0.0, 0.0], [0.0, 7.0, 0.0]])
-    single, row, val = _analyse_constraints(C)
+    single, row, val = analyse_constraints(C)
 
     assert single.all()
     np.testing.assert_array_equal(row, [1, 2, 0])
@@ -84,7 +84,7 @@ def test_rejects_dense_and_empty_columns():
             [0.0, 0.0, 1.0, 0.0],
         ]
     )
-    single, _row, _val = _analyse_constraints(C)
+    single, _row, _val = analyse_constraints(C)
 
     # column 0: two nonzeros; 1: one; 2: two; 3: all zero.
     np.testing.assert_array_equal(single, [False, True, False, False])
@@ -93,7 +93,7 @@ def test_rejects_dense_and_empty_columns():
 @pytest.mark.parametrize(
     ("name", "builder"),
     [
-        # Each shape steers _slack_evaluator down a different strategy.
+        # Each shape steers slack_evaluator down a different strategy.
         ("all-unit", lambda n: np.hstack([np.eye(n), -np.eye(n)])),
         ("sparse-mixed", lambda n: np.hstack([np.ones((n, 1)), np.eye(n), -np.eye(n)])),
         ("dense", lambda n: np.random.RandomState(0).randn(n, 3)),
@@ -110,8 +110,8 @@ def test_slack_evaluator_matches_the_dense_product(name, builder):
     """
     n = 12
     C = builder(n)
-    single, srow, sval = _analyse_constraints(C)
-    evaluate = _slack_evaluator(C, single, srow, sval)
+    single, srow, sval = analyse_constraints(C)
+    evaluate = slack_evaluator(C, single, srow, sval)
 
     for seed in range(5):
         x = np.random.RandomState(seed).randn(n)
@@ -119,14 +119,14 @@ def test_slack_evaluator_matches_the_dense_product(name, builder):
 
 
 def _strategy(evaluate):
-    """Name the branch ``_slack_evaluator`` took, by what its closure holds.
+    """Name the branch ``slack_evaluator`` took, by what its closure holds.
 
     The three strategies are indistinguishable from their results -- that is the
     point of them -- so the choice has to be read off the closure to be asserted
     at all.
 
     Args:
-        evaluate: The callable returned by ``_slack_evaluator``.
+        evaluate: The callable returned by ``slack_evaluator``.
 
     Returns:
         One of ``"gather"``, ``"csr"`` or ``"dense"``.
@@ -167,11 +167,11 @@ def test_sparse_product_is_chosen_only_when_big_and_sparse(name, builder, expect
     Args:
         name: Label for the constraint shape under test.
         builder: Builds the constraint matrix.
-        expected: The strategy `_slack_evaluator` should settle on.
+        expected: The strategy `slack_evaluator` should settle on.
     """
     C = builder()
-    single, srow, sval = _analyse_constraints(C)
-    evaluate = _slack_evaluator(C, single, srow, sval)
+    single, srow, sval = analyse_constraints(C)
+    evaluate = slack_evaluator(C, single, srow, sval)
 
     assert _strategy(evaluate) == expected, name
 
@@ -186,9 +186,9 @@ def test_zero_column_is_not_treated_as_a_unit_column():
     its (zero) value and lose the infeasibility verdict.
     """
     C = np.zeros((3, 1))
-    single, srow, sval = _analyse_constraints(C)
+    single, srow, sval = analyse_constraints(C)
     assert not single.any()
-    np.testing.assert_allclose(_slack_evaluator(C, single, srow, sval)(np.ones(3)), [0.0])
+    np.testing.assert_allclose(slack_evaluator(C, single, srow, sval)(np.ones(3)), [0.0])
 
 
 def test_a_spurious_violation_requires_a_stuck_iteration():
@@ -200,19 +200,19 @@ def test_a_spurious_violation_requires_a_stuck_iteration():
     """
     frozen = np.zeros(1)
 
-    assert _is_spurious_violation(None, 0, 0.0, 1.0, frozen, 0.0)
+    assert is_spurious_violation(None, 0, 0.0, 1.0, frozen, 0.0)
     # The primal can move, so the constraint is reachable.
-    assert not _is_spurious_violation(1.0, 0, 0.0, 1.0, frozen, 0.0)
+    assert not is_spurious_violation(1.0, 0, 0.0, 1.0, frozen, 0.0)
     # A multiplier can still be driven to zero, so the dual step is bounded.
-    assert not _is_spurious_violation(None, 1, 0.0, 1.0, frozen, 0.0)
+    assert not is_spurious_violation(None, 1, 0.0, 1.0, frozen, 0.0)
 
 
 def test_the_spurious_bound_is_inclusive():
     """A violation exactly at the bound counts as rounding; the next float up does not."""
     frozen = np.zeros(1)
 
-    assert _is_spurious_violation(None, 0, UNIT_BOUND, 1.0, frozen, 0.0)
-    assert not _is_spurious_violation(None, 0, np.nextafter(UNIT_BOUND, np.inf), 1.0, frozen, 0.0)
+    assert is_spurious_violation(None, 0, UNIT_BOUND, 1.0, frozen, 0.0)
+    assert not is_spurious_violation(None, 0, np.nextafter(UNIT_BOUND, np.inf), 1.0, frozen, 0.0)
 
 
 def test_the_spurious_bound_grows_with_the_right_hand_side():
@@ -220,34 +220,34 @@ def test_the_spurious_bound_grows_with_the_right_hand_side():
     slack = 10.0 * UNIT_BOUND
 
     # At unit scale this violation is far too large to be rounding ...
-    assert not _is_spurious_violation(None, 0, slack, 1.0, np.zeros(1), 0.0)
+    assert not is_spurious_violation(None, 0, slack, 1.0, np.zeros(1), 0.0)
     # ... but against a right-hand side of 1e6 it is well inside the noise.
-    assert _is_spurious_violation(None, 0, slack, 1.0, np.zeros(1), 1e6)
+    assert is_spurious_violation(None, 0, slack, 1.0, np.zeros(1), 1e6)
 
 
 def test_the_spurious_bound_grows_with_the_normal_and_the_iterate():
     """The slack inherits the error in ``xv``, so the scale is ``||c|| * ||x||``, not either alone."""
     slack = 1e6 * UNIT_BOUND
 
-    assert _is_spurious_violation(None, 0, slack, 1e6, np.array([2.0]), 0.0)
+    assert is_spurious_violation(None, 0, slack, 1e6, np.array([2.0]), 0.0)
     # Halving the iterate halves the scale, and this violation no longer fits.
-    assert not _is_spurious_violation(None, 0, slack, 1e6, np.array([0.25]), 0.0)
+    assert not is_spurious_violation(None, 0, slack, 1e6, np.array([0.25]), 0.0)
 
 
 def test_the_spurious_bound_tracks_a_scale_above_one():
     """Above unit scale the bound follows the problem rather than sticking at the floor."""
     x = np.array([1.5])  # scale = 1.5, above the floor and below twice it
 
-    assert _is_spurious_violation(None, 0, 1.25 * UNIT_BOUND, 1.0, x, 0.0)
-    assert not _is_spurious_violation(None, 0, 1.75 * UNIT_BOUND, 1.0, x, 0.0)
+    assert is_spurious_violation(None, 0, 1.25 * UNIT_BOUND, 1.0, x, 0.0)
+    assert not is_spurious_violation(None, 0, 1.75 * UNIT_BOUND, 1.0, x, 0.0)
 
 
 def test_the_spurious_bound_floors_at_unit_scale():
     """A problem smaller than unit scale keeps an absolute floor, rather than shrinking to nothing."""
-    assert _is_spurious_violation(None, 0, 0.75 * UNIT_BOUND, 1.0, np.array([0.25]), 0.0)
+    assert is_spurious_violation(None, 0, 0.75 * UNIT_BOUND, 1.0, np.array([0.25]), 0.0)
 
 
 def test_a_macroscopic_violation_is_never_spurious():
     """What keeps infeasibility detectable: a real violation is set by geometry, not arithmetic."""
-    assert not _is_spurious_violation(None, 0, 1.0, 1.0, np.zeros(1), 0.0)
-    assert not _is_spurious_violation(None, 0, 1e-6, 1.0, np.zeros(1), 0.0)
+    assert not is_spurious_violation(None, 0, 1.0, 1.0, np.zeros(1), 0.0)
+    assert not is_spurious_violation(None, 0, 1e-6, 1.0, np.zeros(1), 0.0)

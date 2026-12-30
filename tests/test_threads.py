@@ -619,7 +619,7 @@ class TestAutoCapTarget:
 class TestSweepIsCapped:
     """The cap reaches the repeated-large-solve path, and stops at its hot loop.
 
-    `Sweep` calls `_solve_with_factors` directly, below the level `solve_qp`
+    `Sweep` calls `solve_with_factors` directly, below the level `solve_qp`
     installs the context at, so until #107 it ran the whole family uncapped -- the
     one API where the OpenBLAS collapse is paid more than once.
 
