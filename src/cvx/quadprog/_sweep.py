@@ -28,7 +28,7 @@ order ``k``.
 Verifying the answer is separate, since the KKT check has to look at every
 constraint and not only the active ones. On a bound-constrained family both that
 check and the ``C_A^T x_u`` above are gathers rather than products -- see
-:func:`~cvx.quadprog._structure._slack_evaluator` and :meth:`Sweep._active_product`
+:func:`~cvx.quadprog._structure.slack_evaluator` and :meth:`Sweep._active_product`
 -- so the whole hit costs ``O(n^2 + m)``. On a dense ``C`` the verification adds
 ``O(nm)``, which dominates once ``m`` exceeds ``n``.
 
@@ -58,11 +58,11 @@ import numpy as np
 from scipy.linalg.blas import dtpsv
 
 from . import _threads
-from ._base import _EMPTY, VSMALL, Solution, _WarmEntry
-from ._setup import _factorize, _validate
-from ._solve import _solve_with_factors
-from ._steps import _drop_constraint
-from ._structure import _analyse_constraints, _default_constraints, _slack_evaluator
+from ._base import EMPTY, VSMALL, Solution, WarmEntry
+from ._setup import factorize, validate
+from ._solve import solve_with_factors
+from ._steps import drop_constraint
+from ._structure import analyse_constraints, default_constraints, slack_evaluator
 
 __all__ = ["Sweep"]
 
@@ -158,8 +158,8 @@ class Sweep:
                 installed.
         """
         G = np.asarray(G, dtype=np.float64)
-        self.C, self.b, self.meq = _default_constraints(G, C, b, meq)
-        self.n, self._q = _validate(G, np.zeros(len(G)), self.C, self.b, self.meq, check_finite)
+        self.C, self.b, self.meq = default_constraints(G, C, b, meq)
+        self.n, self._q = validate(G, np.zeros(len(G)), self.C, self.b, self.meq, check_finite)
         self._check_finite = check_finite
         self.G = G
 
@@ -168,8 +168,8 @@ class Sweep:
         # pay it per solve. Before this, the hit path re-derived the slacks with a
         # dense `C.T @ x` and never reached the bound-constraint gather at all,
         # which on a box family is 13% of a hit at n = 800 (#109).
-        self._single, self._srow, self._sval = _analyse_constraints(self.C)
-        self._slack_of = _slack_evaluator(self.C, self._single, self._srow, self._sval)
+        self._single, self._srow, self._sval = analyse_constraints(self.C)
+        self._slack_of = slack_evaluator(self.C, self._single, self._srow, self._sval)
 
         # An explicit count is used as given; otherwise the automatic gate decides,
         # and it is asked once because `n` cannot change under it. None means "leave
@@ -177,7 +177,7 @@ class Sweep:
         #
         # Sweep is the API most exposed to the OpenBLAS collapse -- large problems,
         # solved repeatedly -- and until #107 it was the one path with no guard,
-        # because it calls `_solve_with_factors` below the level solve_qp installs
+        # because it calls `solve_with_factors` below the level solve_qp installs
         # the context at.
         self._blas_threads = blas_threads if blas_threads is not None else _threads.auto_cap_threads(self.n, fast=False)
 
@@ -190,7 +190,7 @@ class Sweep:
         # O(n^3), so it is inside the cap. A bad `blas_threads` therefore raises
         # here, at construction, rather than at the first solve.
         with _threads.scoped_limit(self._blas_threads):
-            self._Rinv, _xu = _factorize(G, np.zeros(self.n), False)
+            self._Rinv, _xu = factorize(G, np.zeros(self.n), False)
         self._cache: _Cache | None = None
         self.hits = 0
         self.misses = 0
@@ -230,9 +230,7 @@ class Sweep:
         # and entering a threadpoolctl context costs ~100 microseconds, which would
         # be a tax on exactly the path this class exists to make cheap.
         with _threads.scoped_limit(self._blas_threads):
-            solution, J, R = _solve_with_factors(
-                self._Rinv, a, self.C, self.b, self.meq, True, self._check_finite, warm
-            )
+            solution, J, R = solve_with_factors(self._Rinv, a, self.C, self.b, self.meq, True, self._check_finite, warm)
         self._cache = _Cache(J, R, solution.iact)
         return solution
 
@@ -279,7 +277,7 @@ class Sweep:
             # Distinct arrays even though the values coincide: a resumed solve
             # updates the iterate in place, and would otherwise corrupt ``xu``
             # along with it. The cold path copies here for the same reason.
-            return xu.copy(), _EMPTY, xu
+            return xu.copy(), EMPTY, xu
         active = iact[:nact] - 1
         y = dtpsv(nact, R, self.b[active] - self._active_product(active, xu), lower=0, trans=1, overwrite_x=True)
         x = xu + J[:, :nact] @ y
@@ -338,7 +336,7 @@ class Sweep:
         lagr[iact - 1] = lam
         return self._verified(a, x, xu, lagr, lam, iact)
 
-    def _repair(self, a: np.ndarray, cache: "_Cache") -> _WarmEntry:
+    def _repair(self, a: np.ndarray, cache: "_Cache") -> WarmEntry:
         """Turn a stale active set into a dual-feasible state to resume from.
 
         A multiplier that has gone negative marks a constraint that no longer
@@ -357,7 +355,7 @@ class Sweep:
             cache: The stale factorisation.
 
         Returns:
-            A :class:`~cvx.quadprog._solve._WarmEntry` satisfying that invariant.
+            A :class:`~cvx.quadprog._solve.WarmEntry` satisfying that invariant.
         """
         # Copied because a repair mutates them, and the cache must survive intact
         # if the resumed solve then fails.
@@ -378,10 +376,10 @@ class Sweep:
             worst = int(np.argmin(candidates))
             if candidates[worst] >= 0.0:
                 break
-            nact = _drop_constraint(worst + 1, nact, uv, iact, J, R)
+            nact = drop_constraint(worst + 1, nact, uv, iact, J, R)
 
         obj = 0.5 * float(x @ (self.G @ x)) - float(a @ x)
-        return _WarmEntry(J, R, iact, nact, x, uv, obj, xu)
+        return WarmEntry(J, R, iact, nact, x, uv, obj, xu)
 
     def _verified(
         self,

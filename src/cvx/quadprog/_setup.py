@@ -15,7 +15,7 @@ import scipy.linalg
 from scipy.linalg.lapack import dtrtri
 
 
-def _validate(
+def validate(
     G: np.ndarray, a: np.ndarray, C: np.ndarray, b: np.ndarray, meq: int, check_finite: bool = False
 ) -> tuple[int, int]:
     """Check that the problem data is dimensionally consistent.
@@ -78,7 +78,7 @@ def _check_finite(G: np.ndarray, a: np.ndarray, C: np.ndarray, b: np.ndarray) ->
             raise ValueError(f"{name} contains a non-finite value (NaN or infinity)")
 
 
-def _factorize(G: np.ndarray, a: np.ndarray, factorized: bool) -> tuple[np.ndarray, np.ndarray]:
+def factorize(G: np.ndarray, a: np.ndarray, factorized: bool) -> tuple[np.ndarray, np.ndarray]:
     """Return the inverse Cholesky factor of ``G`` and the unconstrained minimum.
 
     Args:
@@ -139,6 +139,6 @@ def _factorize(G: np.ndarray, a: np.ndarray, factorized: bool) -> tuple[np.ndarr
     # These are properties of SciPy and f2py rather than of this package's
     # arithmetic, so they are asserted in tests/test_specification.py rather than
     # merely recorded here. A future SciPy that returns a C-ordered factor then
-    # fails a test instead of quietly pushing _reflect and _mix onto their
+    # fails a test instead of quietly pushing _reflect and mix onto their
     # allocating fallbacks.
     return J, xv

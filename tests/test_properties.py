@@ -11,8 +11,8 @@ doubles. It explores a different axis:
   symmetries, and every active-set size from empty to full.
 
 Structure is what the pivot rules are made of. ``_choose_constraint`` resolves a tie
-towards the lowest index, ``_dual_step_limit`` picks the first multiplier to reach
-zero, and ``_slack_evaluator`` branches three ways on the shape of ``C``. Random
+towards the lowest index, ``dual_step_limit`` picks the first multiplier to reach
+zero, and ``slack_evaluator`` branches three ways on the shape of ``C``. Random
 doubles never produce a tie, so a seeded sweep can run for a thousand iterations
 without once taking the branch that resolves one.
 
@@ -125,7 +125,7 @@ def feasible_problems(draw, max_n=5, max_m=6, max_meq=0):
     # `m >= 1`: an explicitly empty `C` of shape (n, 0) is not a supported way to
     # spell "unconstrained" -- `C=None` is, and is covered by
     # test_specification.TestClosedForm.test_unconstrained_is_the_stationary_point.
-    # Passing (n, 0) crashes both this solver (inside `_slack_evaluator`'s sparse
+    # Passing (n, 0) crashes both this solver (inside `slack_evaluator`'s sparse
     # branch) and the reference C implementation (IndexError from its buffer
     # access), so pinning either message here would enshrine an accident.
     m = draw(st.integers(min_value=1, max_value=max_m))
@@ -169,7 +169,7 @@ def test_degenerate_vertex_is_not_reported_infeasible():
     residual of ``8 * eps`` on the fourth constraint, above the ``6.43 * eps``
     ``VSMALL`` snap, so it reads as a violation; its normal is already in the
     span of the active set and no active multiplier can decrease, which the
-    solver used to take as proof of infeasibility. ``_is_spurious_violation``
+    solver used to take as proof of infeasibility. ``is_spurious_violation``
     now sets such a constraint aside instead.
 
     The reference C implementation returns the minimiser here without needing

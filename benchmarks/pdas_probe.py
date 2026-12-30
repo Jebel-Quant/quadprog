@@ -57,7 +57,7 @@ import scipy.linalg as sla
 
 from cvx.quadprog import Solution, _pdas, solve_qp
 
-CURRENT = _pdas._working_set_solve
+CURRENT = _pdas.working_set_solve
 
 #: The five arguments of ``solve_qp``: ``G``, ``a``, ``C``, ``b`` and ``meq``.
 Problem = tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, int]
@@ -191,11 +191,11 @@ def compare(family: str, n: int, instances: int) -> tuple[float, float, float]:
         times = {}
         answers = {}
         for label, body in (("old", shipped), ("new", CURRENT), ("old", shipped), ("new", CURRENT)):
-            _pdas._working_set_solve = body
+            _pdas.working_set_solve = body
             elapsed, solution = best_of(args, reps)
             times[label] = min(times.get(label, np.inf), elapsed)
             answers[label] = solution
-        _pdas._working_set_solve = CURRENT
+        _pdas.working_set_solve = CURRENT
         old_ms.append(times["old"])
         new_ms.append(times["new"])
         reference = abs(answers["old"].f)

@@ -164,10 +164,10 @@ def test_the_two_families_differ_in_the_way_the_table_claims(probe):
     Args:
         probe: The probe module.
     """
-    from cvx.quadprog._structure import _analyse_constraints
+    from cvx.quadprog._structure import analyse_constraints
 
-    box_single, _row, _val = _analyse_constraints(probe.box(8)[2])
-    budget_single, _brow, _bval = _analyse_constraints(probe.budget(8)[2])
+    box_single, _row, _val = analyse_constraints(probe.box(8)[2])
+    budget_single, _brow, _bval = analyse_constraints(probe.budget(8)[2])
 
     assert box_single.all(), "every column of [I, -I] is a bound"
     assert not budget_single.all(), "the budget column is dense, so this family keeps O(nm) verification"

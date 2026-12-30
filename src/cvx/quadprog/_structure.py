@@ -36,7 +36,7 @@ _SPARSE_MIN_WORK = 350_000
 _SPARSE_DENSITY_FACTOR = 25
 
 
-def _default_constraints(
+def default_constraints(
     G: np.ndarray, C: np.ndarray | None, b: np.ndarray | None, meq: int
 ) -> tuple[np.ndarray, np.ndarray, int]:
     """Fill in the unconstrained problem and coerce the constraint arrays.
@@ -68,7 +68,7 @@ def _default_constraints(
     return np.asarray(C, dtype=np.float64), np.asarray(b, dtype=np.float64), meq
 
 
-def _analyse_constraints(C: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+def analyse_constraints(C: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Locate the columns of ``C`` that hold a single scaled unit vector.
 
     Bound constraints -- the overwhelmingly common shape, and what
@@ -92,7 +92,7 @@ def _analyse_constraints(C: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndar
     return single, row, C[row, np.arange(C.shape[1])]
 
 
-def _slack_evaluator(
+def slack_evaluator(
     C: np.ndarray, single: np.ndarray, srow: np.ndarray, sval: np.ndarray
 ) -> Callable[[np.ndarray], np.ndarray]:
     """Return the cheapest available way to evaluate ``C.T @ x``.
@@ -118,7 +118,7 @@ def _slack_evaluator(
         C: ``(n, m)`` constraint matrix.
         single: Mask of the columns holding exactly one nonzero.
         srow: Row index of that nonzero per column, from
-            :func:`_analyse_constraints`.
+            :func:`analyse_constraints`.
         sval: Value of that nonzero per column, from the same place.
 
     Returns:

@@ -14,7 +14,7 @@ and which constraint leaves the active set when it is partial.
 import numpy as np
 from scipy.linalg.blas import dtpsv
 
-from ._base import _EMPTY, VSMALL
+from ._base import EMPTY, VSMALL
 from ._qr import qr_delete
 
 # `dtpsv` and `dtrtri` are imported by name rather than resolved through
@@ -35,7 +35,7 @@ from ._qr import qr_delete
 # scipy.linalg.solve_triangular's per-call validation, whose check_finite scans
 # the whole array.
 
-# Active-set size below which the ratio test in _dual_step_limit runs on Python
+# Active-set size below which the ratio test in dual_step_limit runs on Python
 # lists rather than arrays. Its work is one division and one argmin over `nact`
 # entries, which for a small active set costs far less than asking NumPy to do
 # it: measured per call at the solver's own call site, the array form takes
@@ -45,7 +45,7 @@ from ._qr import qr_delete
 _SCALAR_CUTOFF = 50
 
 
-def _step_directions(
+def step_directions(
     J: np.ndarray, R: np.ndarray, nact: int, unit: bool, val: float, row: int, normal: np.ndarray
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, float | None]:
     """Return the primal and dual step directions for the entering constraint.
@@ -77,7 +77,7 @@ def _step_directions(
     zv = J[:, nact:] @ dv[nact:]
 
     # rv = R^-1 d_1. Solved on a copy: dv is still needed intact for qr_insert.
-    rv = dtpsv(nact, R, dv[:nact].copy(), overwrite_x=True) if nact else _EMPTY
+    rv = dtpsv(nact, R, dv[:nact].copy(), overwrite_x=True) if nact else EMPTY
 
     if abs(float(zv @ zv)) <= VSMALL:
         # The primal cannot move, so the entering constraint's slack does not
@@ -88,7 +88,7 @@ def _step_directions(
     return dv, zv, rv, ztn
 
 
-def _step_choice(ztn: float | None, slack: float, t1: float, t1inf: bool, reverse_step: bool) -> tuple[float, bool]:
+def step_choice(ztn: float | None, slack: float, t1: float, t1inf: bool, reverse_step: bool) -> tuple[float, bool]:
     """Return the step to take and whether it reaches the entering constraint.
 
     Two limits compete: ``t1``, past which an active multiplier would turn
@@ -133,7 +133,7 @@ def _step_choice(ztn: float | None, slack: float, t1: float, t1inf: bool, revers
     return (-step_length if reverse_step else step_length), full_step
 
 
-def _drop_constraint(idel: int, nact: int, uv: np.ndarray, iact: np.ndarray, J: np.ndarray, R: np.ndarray) -> int:
+def drop_constraint(idel: int, nact: int, uv: np.ndarray, iact: np.ndarray, J: np.ndarray, R: np.ndarray) -> int:
     """Remove the ``idel``-th active constraint, closing the gap it leaves.
 
     ``uv``, ``iact``, ``J`` and ``R`` are all modified in place.
@@ -156,7 +156,7 @@ def _drop_constraint(idel: int, nact: int, uv: np.ndarray, iact: np.ndarray, J: 
     return nact - 1
 
 
-def _dual_step_limit(
+def dual_step_limit(
     uv: np.ndarray,
     rv: np.ndarray,
     iact: np.ndarray,
@@ -232,7 +232,7 @@ def _dual_step_scalar(
         reverse_step: Whether the step is taken in the negative direction.
 
     Returns:
-        Exactly what :func:`_dual_step_limit` returns, ties included.
+        Exactly what :func:`dual_step_limit` returns, ties included.
     """
     sign = -1.0 if reverse_step else 1.0
     directions = rv[:nact].tolist()
