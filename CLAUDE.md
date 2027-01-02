@@ -30,7 +30,7 @@ make fmt             # pre-commit hooks + ruff
 make typecheck       # ty and mypy, both --strict (typechecker = "both" in pyproject.toml)
 make hypothesis-test # property-based tests only
 make benchmark       # performance benchmarks
-make rhiza-test      # repository conformance checks (pytest-rhiza), incl. README code-block execution
+make rhiza-test      # repository conformance checks, incl. README code-block execution
 ```
 
 Single test or single file — go through `uv run` directly, not `make`:
